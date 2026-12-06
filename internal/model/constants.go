@@ -10,6 +10,7 @@ type Claims struct {
 	Email             string `json:"email"`
 	PreferredUsername string `json:"preferred_username"`
 	Groups            any    `json:"groups"`
+	Picture           string `json:"picture"`
 }
 
 var OverrideProviders = map[string]string{

@@ -50,6 +50,7 @@ type OAuthContext struct {
 	Sub         string
 	DisplayName string
 	ID          string
+	Picture     string
 }
 
 type LDAPContext struct {
@@ -161,6 +162,7 @@ func (c *UserContext) NewFromSession(session *repository.Session) (*UserContext,
 			Sub:         session.OAuthSub,
 			DisplayName: session.OAuthName,
 			ID:          session.Provider,
+			Picture:     session.OAuthPicture,
 		}
 	}
 

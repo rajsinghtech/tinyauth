@@ -99,11 +99,12 @@ func TestContext(t *testing.T) {
 				got, err := c.NewFromSession(&repository.Session{
 					Username: "dave", Provider: "github",
 					OAuthGroups: "devs,admins", OAuthSub: "sub-123", OAuthName: "GitHub",
+					OAuthPicture: "https://example.com/dave.png",
 				})
 				require.NoError(t, err)
-				return [5]any{got.Provider, got.OAuth.ID, got.OAuth.Sub, got.OAuth.DisplayName, got.OAuth.Groups}
+				return [6]any{got.Provider, got.OAuth.ID, got.OAuth.Sub, got.OAuth.DisplayName, got.OAuth.Groups, got.OAuth.Picture}
 			},
-			expected: [5]any{ProviderOAuth, "github", "sub-123", "GitHub", []string{"devs", "admins"}},
+			expected: [6]any{ProviderOAuth, "github", "sub-123", "GitHub", []string{"devs", "admins"}, "https://example.com/dave.png"},
 		},
 		{
 			description: "Local getters return BaseContext fields",

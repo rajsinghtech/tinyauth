@@ -266,6 +266,7 @@ type OAuthServiceConfig struct {
 	UserinfoURL      string                `description:"OAuth userinfo URL." yaml:"userinfoUrl,omitempty"`
 	Insecure         bool                  `description:"Allow insecure OAuth connections." yaml:"insecure,omitempty"`
 	Name             string                `description:"Provider name in UI." yaml:"name,omitempty"`
+	EmailAsUsername  bool                  `description:"Use the email address as the username when the provider does not return one (instead of replacing @ with _)." yaml:"emailAsUsername,omitempty"`
 	Claims           OAuthServiceClaimsMap `description:"Map of claims to extract from the userinfo response." yaml:"claims,omitempty"`
 }
 
@@ -274,6 +275,7 @@ type OAuthServiceClaimsMap struct {
 	Email    string `description:"Email claim." yaml:"email,omitempty"`
 	Name     string `description:"Name claim." yaml:"name,omitempty"`
 	Groups   string `description:"Groups claim." yaml:"groups,omitempty"`
+	Picture  string `description:"Profile picture claim." yaml:"picture,omitempty"`
 }
 
 type OIDCClientConfig struct {

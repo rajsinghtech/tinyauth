@@ -224,16 +224,18 @@ func (controller *OAuthController) oauthCallbackHandler(c *gin.Context) {
 		Username: user.PreferredUsername,
 		Email:    user.Email,
 		Name:     user.Name,
-	})
+		Picture:  user.Picture,
+	}, svc.GetConfig().EmailAsUsername)
 
 	sessionCookie := repository.Session{
-		Username:    oauthUserInfo.Username,
-		Name:        oauthUserInfo.Name,
-		Email:       oauthUserInfo.Email,
-		Provider:    svc.ID(),
-		OAuthGroups: utils.CoalesceToString(user.Groups),
-		OAuthName:   svc.Name(),
-		OAuthSub:    user.Sub,
+		Username:     oauthUserInfo.Username,
+		Name:         oauthUserInfo.Name,
+		Email:        oauthUserInfo.Email,
+		Provider:     svc.ID(),
+		OAuthGroups:  utils.CoalesceToString(user.Groups),
+		OAuthName:    svc.Name(),
+		OAuthSub:     user.Sub,
+		OAuthPicture: oauthUserInfo.Picture,
 	}
 
 	controller.log.App.Debug().Msg("Creating session cookie for user")
@@ -343,11 +345,13 @@ type oauthUserInfo struct {
 	Email    string
 	Username string
 	Name     string
+	Picture  string
 }
 
-func (controller *OAuthController) createOAuthUserInfo(input oauthUserInfo) oauthUserInfo {
+func (controller *OAuthController) createOAuthUserInfo(input oauthUserInfo, emailAsUsername bool) oauthUserInfo {
 	info := oauthUserInfo{
-		Email: input.Email,
+		Email:   input.Email,
+		Picture: input.Picture,
 	}
 
 	if controller.config.Experimental.OAuthBridgeEnabled {
@@ -389,7 +393,11 @@ func (controller *OAuthController) createOAuthUserInfo(input oauthUserInfo) oaut
 		info.Username = input.Username
 	} else {
 		controller.log.App.Debug().Msg("No preferred username from OAuth provider, generating from email")
-		info.Username = strings.Replace(info.Email, "@", "_", 1)
+		if emailAsUsername {
+			info.Username = info.Email
+		} else {
+			info.Username = strings.Replace(info.Email, "@", "_", 1)
+		}
 	}
 
 	return info
