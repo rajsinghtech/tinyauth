@@ -509,6 +509,7 @@ func (service *OIDCService) userinfoFromContext(userContext model.UserContext, s
 
 	if userContext.IsOAuth() {
 		userInfo.Groups = userContext.OAuth.Groups
+		userInfo.Picture = userContext.OAuth.Picture
 	}
 
 	return userInfo

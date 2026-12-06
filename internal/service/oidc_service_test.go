@@ -202,3 +202,56 @@ func TestCompileUserinfo(t *testing.T) {
 		})
 	}
 }
+
+func TestUserinfoFromContext_OAuthPicture(t *testing.T) {
+	dir := t.TempDir()
+
+	cfg := model.Config{
+		OIDC: model.OIDCConfig{
+			PrivateKeyPath: dir + "/key.pem",
+			PublicKeyPath:  dir + "/key.pub",
+		},
+		Auth: model.AuthConfig{
+			SessionExpiry: 3600,
+		},
+	}
+
+	runtime := model.RuntimeConfig{
+		AppURL: "https://tinyauth.example.com",
+	}
+
+	log := logger.NewLogger().WithTestConfig()
+	log.Init()
+
+	ctx := context.TODO()
+	dg := ding.New(ctx)
+
+	svc, err := NewOIDCService(OIDCServiceInput{
+		Log:     log,
+		Config:  &cfg,
+		Runtime: &runtime,
+		Queries: memory.New(),
+		Ding:    dg,
+	})
+	require.NoError(t, err)
+
+	userContext := model.UserContext{
+		Authenticated: true,
+		Provider:      model.ProviderOAuth,
+		OAuth: &model.OAuthContext{
+			BaseContext: model.BaseContext{
+				Username: "user@example.com",
+				Name:     "User",
+				Email:    "user@example.com",
+			},
+			Picture: "https://example.com/user.png",
+		},
+	}
+
+	info := svc.userinfoFromContext(userContext, "test-sub")
+	assert.Equal(t, "https://example.com/user.png", info.Picture)
+
+	// The picture is only released to clients that request the profile scope
+	assert.Equal(t, "https://example.com/user.png", svc.CompileUserinfo(info, "openid profile").Picture)
+	assert.Empty(t, svc.CompileUserinfo(info, "openid email").Picture)
+}

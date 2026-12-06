@@ -161,3 +161,75 @@ func TestOAuthController_isRedirectSafe(t *testing.T) {
 		})
 	}
 }
+
+func TestOAuthController_createOAuthUserInfo(t *testing.T) {
+	log := logger.NewLogger().WithTestConfig()
+	log.Init()
+
+	cfg, runtime := test.CreateTestConfigs(t)
+
+	type testCase struct {
+		description     string
+		bridge          bool
+		emailAsUsername bool
+		input           oauthUserInfo
+		expected        oauthUserInfo
+	}
+
+	tests := []testCase{
+		{
+			description: "Generates username from email by replacing @ with _ by default",
+			input:       oauthUserInfo{Email: "user@example.com", Name: "User Name"},
+			expected:    oauthUserInfo{Email: "user@example.com", Username: "user_example.com", Name: "User Name"},
+		},
+		{
+			description:     "Uses the email as username when emailAsUsername is set",
+			emailAsUsername: true,
+			input:           oauthUserInfo{Email: "user@example.com", Name: "User Name"},
+			expected:        oauthUserInfo{Email: "user@example.com", Username: "user@example.com", Name: "User Name"},
+		},
+		{
+			description:     "Preferred username from the provider wins over emailAsUsername",
+			emailAsUsername: true,
+			input:           oauthUserInfo{Email: "user@example.com", Username: "preferred", Name: "User Name"},
+			expected:        oauthUserInfo{Email: "user@example.com", Username: "preferred", Name: "User Name"},
+		},
+		{
+			description:     "Picture is passed through",
+			emailAsUsername: true,
+			input:           oauthUserInfo{Email: "user@example.com", Name: "User Name", Picture: "https://example.com/p.png"},
+			expected:        oauthUserInfo{Email: "user@example.com", Username: "user@example.com", Name: "User Name", Picture: "https://example.com/p.png"},
+		},
+		{
+			description: "Generates a display name from the email when the provider has none",
+			input:       oauthUserInfo{Email: "user@example.com"},
+			expected:    oauthUserInfo{Email: "user@example.com", Username: "user_example.com", Name: "User (example.com)"},
+		},
+		{
+			description:     "OAuth bridge ignores emailAsUsername and keeps picture",
+			bridge:          true,
+			emailAsUsername: true,
+			input:           oauthUserInfo{Email: "user@example.com", Picture: "https://example.com/p.png"},
+			expected:        oauthUserInfo{Email: "user@example.com", Username: "user", Name: "User", Picture: "https://example.com/p.png"},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.description, func(t *testing.T) {
+			router := gin.Default()
+			group := router.Group("/api")
+			gin.SetMode(gin.TestMode)
+
+			cfg.Experimental.OAuthBridgeEnabled = tc.bridge
+
+			ctrl := NewOAuthController(OAuthControllerInput{
+				Log:           log,
+				Config:        &cfg,
+				RuntimeConfig: &runtime,
+				RouterGroup:   group,
+			})
+
+			assert.Equal(t, tc.expected, ctrl.createOAuthUserInfo(tc.input, tc.emailAsUsername))
+		})
+	}
+}
