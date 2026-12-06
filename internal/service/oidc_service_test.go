@@ -255,3 +255,59 @@ func TestUserinfoFromContext_OAuthPicture(t *testing.T) {
 	assert.Equal(t, "https://example.com/user.png", svc.CompileUserinfo(info, "openid profile").Picture)
 	assert.Empty(t, svc.CompileUserinfo(info, "openid email").Picture)
 }
+
+func TestCreateSub_EmailAsUsername(t *testing.T) {
+	dir := t.TempDir()
+
+	newService := func(emailAsUsername bool) *OIDCService {
+		cfg := model.Config{
+			OIDC: model.OIDCConfig{
+				PrivateKeyPath: dir + "/key.pem",
+				PublicKeyPath:  dir + "/key.pub",
+				Clients: map[string]model.OIDCClientConfig{
+					"test": {ClientID: "client", ClientSecret: "secret", TrustedRedirectURIs: []string{"https://app.example.com/cb"}},
+				},
+			},
+			OAuth: model.OAuthConfig{
+				Providers: map[string]model.OAuthServiceConfig{
+					"google": {EmailAsUsername: emailAsUsername},
+				},
+			},
+		}
+
+		log := logger.NewLogger().WithTestConfig()
+		log.Init()
+
+		svc, err := NewOIDCService(OIDCServiceInput{
+			Log:     log,
+			Config:  &cfg,
+			Runtime: &model.RuntimeConfig{AppURL: "https://tinyauth.example.com"},
+			Queries: memory.New(),
+			Ding:    ding.New(context.TODO()),
+		})
+		require.NoError(t, err)
+		return svc
+	}
+
+	oauthContext := func(username string) model.UserContext {
+		return model.UserContext{
+			Authenticated: true,
+			Provider:      model.ProviderOAuth,
+			OAuth: &model.OAuthContext{
+				BaseContext: model.BaseContext{Username: username, Email: "user@example.com"},
+				ID:          "google",
+			},
+		}
+	}
+
+	legacy := newService(false).CreateSub(oauthContext("user_example.com"), "client")
+
+	// Enabling the option does not change the subject of an existing user
+	assert.Equal(t, legacy, newService(true).CreateSub(oauthContext("user@example.com"), "client"))
+
+	// A username supplied by the provider is hashed as is
+	assert.NotEqual(t, legacy, newService(true).CreateSub(oauthContext("preferred"), "client"))
+
+	// Different clients still get different subjects
+	assert.NotEqual(t, legacy, newService(true).CreateSub(oauthContext("user@example.com"), "other"))
+}

@@ -897,7 +897,18 @@ func (service *OIDCService) hashAndEncodePKCE(codeVerifier string) string {
 // We will just create a uuid out of the username and client name which remains stable,
 // but if username or client name changes then sub changes too.
 func (service *OIDCService) CreateSub(userContext model.UserContext, clientId string) string {
-	return utils.GenerateUUID(fmt.Sprintf("%s:%s", userContext.GetUsername(), clientId))
+	username := userContext.GetUsername()
+
+	// A generated email-style username must not change the subject of users
+	// that already exist, so keep hashing the legacy generated form.
+	if userContext.IsOAuth() && username != "" && username == userContext.GetEmail() {
+		provider, ok := service.config.OAuth.Providers[userContext.OAuth.ID]
+		if ok && provider.EmailAsUsername {
+			username = strings.Replace(username, "@", "_", 1)
+		}
+	}
+
+	return utils.GenerateUUID(fmt.Sprintf("%s:%s", username, clientId))
 }
 
 func (service *OIDCService) IsCodeUsed(codeHash string) (string, bool) {
