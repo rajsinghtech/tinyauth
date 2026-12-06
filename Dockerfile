@@ -1,5 +1,5 @@
 # Site builder
-FROM node:26.8-alpine3.23 AS frontend-builder
+FROM --platform=$BUILDPLATFORM node:26.8-alpine3.23 AS frontend-builder
 
 WORKDIR /frontend
 
@@ -22,7 +22,10 @@ COPY ./frontend/vite.config.ts ./
 RUN pnpm run build
 
 # Builder
-FROM golang:1.26-alpine3.23 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine3.23 AS builder
+
+ARG TARGETOS
+ARG TARGETARCH
 
 ARG VERSION
 ARG COMMIT_HASH
@@ -42,7 +45,7 @@ COPY ./internal ./internal
 COPY ./pkg ./pkg
 COPY --from=frontend-builder /frontend/dist ./internal/assets/dist
 
-RUN CGO_ENABLED=0 go build -tags "${BUILD_TAGS}" -ldflags "${LDFLAGS} \
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -tags "${BUILD_TAGS}" -ldflags "${LDFLAGS} \
     -X github.com/tinyauthapp/tinyauth/internal/model.Version=${VERSION} \
     -X github.com/tinyauthapp/tinyauth/internal/model.CommitHash=${COMMIT_HASH} \
     -X github.com/tinyauthapp/tinyauth/internal/model.BuildTimestamp=${BUILD_TIMESTAMP}" \
